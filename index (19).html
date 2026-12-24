@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>War Era Donors</title>
+<style>
+body{margin:0 auto;max-width:640px;padding:16px;font:16px/1.6 system-ui,sans-serif;color:#eef5f0;background:#0b120e}
+#flag{position:fixed;inset:-4vh 0;z-index:-1;display:flex;direction:ltr}
+#flag i{flex:1;background-size:100vw 100%;animation:wave 3s ease-in-out infinite alternate}
+@keyframes wave{from{transform:translateY(-2.5vh);filter:brightness(1.05)}to{transform:translateY(2.5vh);filter:brightness(.7)}}
+header,input,select,button,li,h2,#set,.tick span{background:rgba(14,22,17,.92);color:inherit;border-radius:12px}
+header{padding:12px;text-align:center}h1{margin:0;font-size:1.3rem}
+input,select,button{box-sizing:border-box;width:100%;padding:12px;margin-top:8px;border:0;font:inherit}
+button{background:#007a3d}
+#gear{position:fixed;top:8px;inset-inline-end:8px;width:auto;margin:0;z-index:2}
+#set{padding:10px;margin-top:8px}
+h2{display:inline-block;padding:0 12px;margin:10px 0 0;font-size:1rem}
+.tick{overflow:hidden;direction:ltr;margin-top:6px}
+.tick div{display:flex;width:max-content;animation:run 30s linear infinite}
+.tick span{direction:rtl;display:flex;align-items:center;gap:8px;margin-right:8px;padding:6px 14px;white-space:nowrap}
+@keyframes run{to{transform:translateX(-50%)}}
+ol{list-style:none;padding:0}li{display:flex;align-items:center;gap:10px;padding:10px;margin-top:6px}
+li:nth-child(-n+5){border-inline-start:5px solid #f0bd35}
+img{width:36px;height:36px;border-radius:50%;object-fit:cover}
+li div{flex:1;overflow-wrap:anywhere}small{display:block;color:#a3b8aa}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div id="flag" aria-hidden="true"></div>
+<button id="gear">⚙️</button>
+<div id="set" hidden><select id="lang"></select><input id="key" type="password" autocomplete="off"></div>
+<header><h1 id="title"></h1><small id="msg"></small></header>
+<input id="q" list="countries"><datalist id="countries"></datalist>
+<h2 id="hw"></h2><div class="tick" id="tw"></div>
+<h2 id="ha"></h2><div class="tick" id="ta"></div>
+<select id="week" hidden></select>
+<ol id="list"></ol>
+<button id="copy" hidden></button>
+<script>
+// title, search, top week, top all, all weeks, week, donors, loading, none, copy, key, times, error
+const L={
+ar:['العربية','متبرعو الدول','ابحث عن دولة','🏆 توب الأسبوع','👑 توب الكلي','كل الأسابيع','أسبوع','متبرع','نحمّل…','ماكو تبرعات','انسخ أفضل 5','مفتاح API (اختياري)','مرة','صار خطأ'],
+en:['English','Country donors','Search for a country','🏆 Top this week','👑 All-time top','All weeks','Week','donors','Loading…','No donations','Copy top 5','API key (optional)','times','Error'],
+zh:['中文','国家捐赠榜','搜索国家','🏆 本周榜首','👑 总榜','所有周','周','位捐赠者','加载中…','暂无捐赠','复制前5名','API 密钥（可选）','次','错误'],
+hi:['हिन्दी','देश के दानदाता','देश खोजें','🏆 इस सप्ताह के शीर्ष','👑 अब तक के शीर्ष','सभी सप्ताह','सप्ताह','दानदाता','लोड हो रहा है…','कोई दान नहीं','शीर्ष 5 कॉपी करें','API कुंजी (वैकल्पिक)','बार','त्रुटि'],
+es:['Español','Donantes por país','Busca un país','🏆 Top de la semana','👑 Top histórico','Todas las semanas','Semana','donantes','Cargando…','Sin donaciones','Copiar top 5','Clave API (opcional)','veces','Error'],
+fr:['Français','Donateurs par pays','Chercher un pays','🏆 Top de la semaine','👑 Top général','Toutes les semaines','Semaine','donateurs','Chargement…','Aucun don','Copier le top 5','Clé API (facultative)','fois','Erreur'],
+bn:['বাংলা','দেশের দাতারা','দেশ খুঁজুন','🏆 সপ্তাহের সেরা','👑 সর্বকালের সেরা','সব সপ্তাহ','সপ্তাহ','দাতা','লোড হচ্ছে…','কোনো দান নেই','সেরা ৫ কপি করুন','API কী (ঐচ্ছিক)','বার','ত্রুটি'],
+pt:['Português','Doadores por país','Procure um país','🏆 Top da semana','👑 Top geral','Todas as semanas','Semana','doadores','Carregando…','Sem doações','Copiar top 5','Chave API (opcional)','vezes','Erro'],
+ru:['Русский','Доноры стран','Найдите страну','🏆 Топ недели','👑 Топ за всё время','Все недели','Неделя','доноров','Загрузка…','Нет пожертвований','Копировать топ-5','API-ключ (необязательно)','раз','Ошибка'],
+ur:['اردو','ملکی عطیہ دہندگان','ملک تلاش کریں','🏆 ہفتے کے ٹاپ','👑 مجموعی ٹاپ','تمام ہفتے','ہفتہ','عطیہ دہندگان','لوڈ ہو رہا ہے…','کوئی عطیہ نہیں','ٹاپ 5 کاپی کریں','API کلید (اختیاری)','بار','خرابی']};
+const $=id=>document.getElementById(id),API='https://api2.warera.io/trpc/',wait=ms=>new Promise(r=>setTimeout(r,ms));
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let lang=load('lang','ar'),countries=[],cur,weeks={},job=0,top5='';
+const users=load('users',{}),T=i=>(L[lang]||L.en)[i];
+const num=x=>+x.toFixed(2),el=(t,x)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;return e};
+async function call(n,input){
+  const h={'Content-Type':'application/json'},k=$('key').value.trim();if(k)h['X-API-Key']=k;
+  for(let i=0;i<6;i++){
+    const r=await fetch(API+n,{method:'POST',headers:h,body:JSON.stringify(input)});
+    if(r.status===429){await wait(15000);continue}
+    if(!r.ok)throw new Error(r.status===401?T(11):'HTTP '+r.status);
+    return (await r.json()).result.data;
+  }
+  throw new Error('429');
+}
+const code=c=>(c.code||'').toLowerCase();
+function label(c){try{return new Intl.DisplayNames([lang],{type:'region'}).of(code(c).toUpperCase())||c.name}catch(e){return c.name}}
+function weekOf(t){const d=new Date(new Date(t).getTime()+3*36e5);d.setUTCDate(d.getUTCDate()-(d.getUTCDay()+1)%7);return d.toISOString().slice(0,10)}
+function setLang(){
+  document.documentElement.lang=lang;document.documentElement.dir=['ar','ur'].includes(lang)?'rtl':'ltr';
+  $('title').textContent=cur?label(cur):T(1);$('q').placeholder=T(2);$('hw').textContent=T(3);$('ha').textContent=T(4);
+  $('copy').textContent=T(10);$('key').placeholder=T(11);
+  $('countries').replaceChildren(...countries.map(c=>new Option(c.name,label(c))));
+  if(cur){$('q').value=label(cur);render()}
+}
+function flag(c){
+  $('flag').replaceChildren();if(!code(c))return;
+  for(let i=0;i<24;i++){const p=el('i');p.style.backgroundImage=`url(https://flagcdn.com/w1280/${code(c)}.png)`;p.style.backgroundPosition=(-i*100/24)+'vw 0';p.style.animationDelay=(i*.18-6)+'s';$('flag').append(p)}
+}
+function rank(w){
+  const s={};
+  for(const [k,p] of Object.entries(weeks)){
+    if(w!=='all'&&k!==w)continue;
+    for(const [id,[m,n]] of Object.entries(p)){const u=s[id]??={id,m:0,n:0};u.m+=m;u.n+=n}
+  }
+  return Object.values(s).sort((a,b)=>b.m-a.m);
+}
+async function names(list,me){
+  for(const u of list){
+    if(me!==job)return;
+    if(users[u.id])continue;
+    try{const p=await call('user.getUserLite',{userId:u.id});users[u.id]=[p.username,p.avatarUrl||''];save('users',users)}catch(e){}
+  }
+}
+function card(tag,u){
+  const [name=u.id,pic]=users[u.id]||[],c=el(tag);
+  if(pic){const i=el('img');i.src=pic;i.alt='';c.append(i)}
+  return [c,name];
+}
+function ticker(box,list){
+  let t=list.slice(0,10);if(!t.length)return box.replaceChildren();
+  while(t.length<8)t=t.concat(list.slice(0,10));
+  const d=el('div');
+  for(const u of [...t,...t]){const [c,name]=card('span',u);c.append(el('b',name),el('b',num(u.m)+' 🪙'));d.append(c)}
+  d.style.animationDuration=t.length*4+'s';box.replaceChildren(d);
+}
+function fillWeeks(){
+  const old=$('week').value,now=weekOf(Date.now());
+  const keys=[...new Set([now,...Object.keys(weeks)])].sort().reverse();
+  $('week').replaceChildren(...keys.map(k=>new Option(T(6)+' '+k,k)),new Option(T(5),'all'));
+  if(old)$('week').value=old;$('week').hidden=false;
+}
+async function render(){
+  const me=job;fillWeeks();
+  const now=weekOf(Date.now()),sel=$('week').value,list=rank(sel),shown=list.slice(0,100);
+  await names([...shown,...rank(now).slice(0,10),...rank('all').slice(0,10)],me);
+  if(me!==job||sel!==$('week').value)return;
+  ticker($('tw'),rank(now));ticker($('ta'),rank('all'));
+  $('list').replaceChildren(...shown.map((u,i)=>{
+    const [c,name]=card('li',u),b=el('div',name);b.append(el('small',u.n+' '+T(12)));
+    c.prepend(el('b',i+1));c.append(b,el('b',num(u.m)+' 🪙'));return c;
+  }));
+  top5=label(cur)+' '+$('week').selectedOptions[0].text+'\n'+shown.slice(0,5).map((u,i)=>(i+1)+'. '+(users[u.id]?.[0]||u.id)+' : '+num(u.m)+' 🪙').join('\n');
+  $('copy').hidden=!list.length;
+  $('msg').textContent=list.length?list.length+' '+T(7)+' · '+num(list.reduce((s,u)=>s+u.m,0))+' 🪙':T(9);
+}
+async function pick(c){
+  const me=++job;cur=c;weeks={};flag(c);$('title').textContent=label(c);
+  for(const id of ['list','tw','ta','week'])$(id).replaceChildren();
+  $('week').hidden=$('copy').hidden=true;$('msg').textContent=T(8);
+  const saved=load('c_'+c._id,null),from=saved?.until||'',now=weekOf(Date.now()),fresh={};
+  weeks={...saved?.weeks};
+  try{
+    let cursor,pages=0,shown=false;
+    do{
+      const d=await call('transaction.getPaginatedTransactions',{countryId:c._id,transactionType:'donation',limit:100,...(cursor&&{cursor})});
+      if(me!==job)return;
+      let older=false;
+      for(const t of d.items){
+        const w=weekOf(t.createdAt);if(w<now)older=true;
+        if(w<from||t.sellerCountryId!==c._id||!t.buyerId)continue;
+        const u=(fresh[w]??={})[t.buyerId]??=[0,0];u[0]+=t.money||0;u[1]++;
+      }
+      cursor=d.nextCursor;pages++;
+      if(d.items.some(t=>weekOf(t.createdAt)<from))cursor=null;
+      if(!shown&&(older||!cursor)){shown=true;weeks[now]=fresh[now]||{};await render();if(me!==job)return}
+      if(cursor)$('msg').textContent=T(8)+' '+pages;
+      await wait(200);
+    }while(cursor);
+    Object.assign(weeks,fresh);save('c_'+c._id,{until:now,weeks});
+    await render();
+  }catch(e){if(me===job)$('msg').textContent=T(13)+': '+e.message}
+}
+async function start(){
+  $('msg').textContent=T(8);
+  try{
+    countries=await call('country.getAllCountries',{});
+    $('msg').textContent='';setLang();
+  }catch(e){$('msg').textContent=T(13)+': '+e.message}
+}
+for(const [k,v] of Object.entries(L))$('lang').add(new Option(v[0],k));
+$('lang').value=lang;
+$('lang').onchange=()=>{lang=$('lang').value;save('lang',lang);setLang()};
+$('gear').onclick=()=>$('set').hidden=!$('set').hidden;
+$('key').onchange=()=>cur?pick(cur):start();
+$('q').onchange=()=>{const q=$('q').value.trim().toLowerCase(),c=countries.find(c=>label(c).toLowerCase()===q||c.name.toLowerCase()===q);if(c)pick(c)};
+$('week').onchange=render;
+$('copy').onclick=()=>navigator.clipboard.writeText(top5).catch(()=>$('msg').textContent=top5);
+setLang();start();
+</script>
+</body>
+</html>
